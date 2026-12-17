@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amsterdam Mission Quest</title>
+    <style>
+        :root {
+            --ink: #202a4b;
+            --plum: #6d527f;
+            --canal: #4d91c2;
+            --grass: #9bc870;
+            --coral: #d9786b;
+            --cream: #fff5db;
+            --gold: #ffcf62;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            padding: clamp(1rem, 4vw, 3rem);
+            color: var(--ink);
+            font-family: "Courier New", monospace;
+            background: linear-gradient(#9bd2e4 0 35%, #e7f0bd 35% 100%);
+        }
+
+        main {
+            width: min(960px, 100%);
+            margin: auto;
+            padding: clamp(1rem, 4vw, 2rem);
+            border: 6px solid var(--ink);
+            box-shadow: 10px 10px 0 var(--plum);
+            background: var(--cream);
+        }
+
+        h1 { margin: 0 0 .5rem; color: var(--plum); font-size: clamp(2rem, 6vw, 3.5rem); letter-spacing: -.1em; }
+        h2 { font-size: 1.1rem; }
+        p { line-height: 1.5; }
+        .eyebrow { margin-bottom: .45rem; color: var(--coral); font-weight: bold; text-transform: uppercase; }
+
+        .game-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 480px) minmax(240px, 1fr);
+            gap: 1.5rem;
+            align-items: start;
+            margin-top: 1.5rem;
+        }
+
+        .game-frame {
+            padding: 10px;
+            border: 5px solid var(--ink);
+            background: var(--gold);
+            box-shadow: inset 0 0 0 4px var(--cream);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            aspect-ratio: 1;
+            image-rendering: pixelated;
+            background: var(--canal);
+            outline: none;
+        }
+
+        canvas:focus { outline: 4px dashed var(--coral); outline-offset: 7px; }
+
+        .mission-panel {
+            min-height: 440px;
+            padding: 1rem;
+            border: 4px solid var(--ink);
+            background: #fff;
+        }
+
+        #message {
+            min-height: 8rem;
+            padding: .9rem;
+            border-left: 8px solid var(--coral);
+            background: var(--cream);
+            line-height: 1.45;
+        }
+
+        #tasks { padding-left: 1.35rem; line-height: 1.5; }
+        #tasks li { margin: .45rem 0; }
+        #tasks .done { color: #387548; font-weight: bold; text-decoration: line-through; }
+
+        kbd {
+            padding: .1rem .35rem;
+            border: 2px solid var(--ink);
+            background: #fff;
+            font-family: inherit;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3, 3.25rem);
+            gap: .4rem;
+            justify-content: center;
+            margin-top: 1rem;
+        }
+
+        button, .back-link {
+            min-height: 2.75rem;
+            border: 3px solid var(--ink);
+            box-shadow: 3px 3px 0 var(--ink);
+            color: var(--ink);
+            background: var(--gold);
+            font: bold 1rem "Courier New", monospace;
+            cursor: pointer;
+        }
+
+        button:hover, .back-link:hover { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); background: #ffb95b; }
+        .up { grid-column: 2; }
+        .left { grid-column: 1; }
+        .down { grid-column: 2; }
+        .right { grid-column: 3; }
+        #restart { width: 100%; margin-top: 1rem; background: #b9e1c0; }
+
+        .back-link { display: inline-block; margin-top: 1.5rem; padding: .7rem 1rem; text-decoration: none; }
+        .note { margin-top: 1.5rem; font-size: .8rem; }
+
+        @media (max-width: 730px) {
+            body { padding: 1rem; }
+            main { box-shadow: 6px 6px 0 var(--plum); }
+            .game-layout { grid-template-columns: 1fr; }
+            .mission-panel { min-height: 0; }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <p class="eyebrow">Pixel adventure · Amsterdam</p>
+        <h1>Elder Calhoun: Mission Quest</h1>
+        <p>Help Elder Calhoun complete four simple acts of service around a tiny Amsterdam neighborhood. Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, arrow keys, or the buttons below.</p>
+
+        <div class="game-layout">
+            <div class="game-frame">
+                <canvas id="game-board" width="480" height="480" tabindex="0" aria-label="Pixel mission game board"></canvas>
+            </div>
+
+            <section class="mission-panel" aria-labelledby="mission-heading">
+                <h2 id="mission-heading">Today's Mission</h2>
+                <div id="message" aria-live="polite">Welkom in Amsterdam, Elder Calhoun! Walk onto each glowing marker to help a neighbor.</div>
+                <h2>Mission tasks</h2>
+                <ul id="tasks"></ul>
+                <div class="controls" aria-label="Move Elder Calhoun">
+                    <button class="up" type="button" data-direction="up" aria-label="Move up">▲</button>
+                    <button class="left" type="button" data-direction="left" aria-label="Move left">◀</button>
+                    <button class="down" type="button" data-direction="down" aria-label="Move down">▼</button>
+                    <button class="right" type="button" data-direction="right" aria-label="Move right">▶</button>
+                </div>
+                <button id="restart" type="button">Start Over</button>
+            </section>
+        </div>
+
+        <p class="note"><strong>Original fan-made game:</strong> the pixel sprites and dialogue are original. Fellow elders share original Dutch greetings and messages about faith, kindness, and courage.</p>
+        <a class="back-link" href="fromscratch.html">← Back to My Journey</a>
+    </main>
+
+    <script>
+        const board = document.getElementById('game-board');
+        const paint = board.getContext('2d');
+        const messageBox = document.getElementById('message');
+        const taskList = document.getElementById('tasks');
+        const size = 12;
+        const tile = 40;
+
+        const taskData = [
+            { id: 'listen', x: 2, y: 2, symbol: '♥', title: 'Visit a neighbor', text: 'Listen with kindness and ask how you can help.' },
+            { id: 'gospel', x: 9, y: 3, symbol: '✦', title: 'Share the gospel', text: 'Offer a hopeful message about Jesus Christ with love and respect.' },
+            { id: 'scriptures', x: 8, y: 9, symbol: '☼', title: 'Study the scriptures', text: 'Take a quiet moment to read, ponder, and pray.' },
+            { id: 'armor', x: 3, y: 8, symbol: '♜', title: 'Put on the armor of God', text: 'Choose faith, truth, and courage for the day.' }
+        ];
+
+        const elderData = [
+            { x: 5, y: 2, name: 'Elder Van Dijk', line: 'Goedemorgen! Ik ben ouder Van Dijk. Kleine daden van liefde maken een groot verschil.', translation: 'Good morning! I am Elder Van Dijk. Small acts of love make a big difference.' },
+            { x: 9, y: 7, name: 'Elder Bakker', line: 'Hoi! Ik ben ouder Bakker. Vandaag kiezen we geloof, waarheid en moed.', translation: 'Hi! I am Elder Bakker. Today we choose faith, truth, and courage.' },
+            { x: 2, y: 10, name: 'Elder Kees', line: 'Hallo! Ik ben ouder Kees. Een vriendelijke groet kan iemands hele dag oplichten.', translation: 'Hello! I am Elder Kees. A kind greeting can brighten someone’s whole day.' }
+        ];
+
+        let player;
+        let completed;
+
+        function beginGame() {
+            player = { x: 6, y: 6 };
+            completed = new Set();
+            messageBox.textContent = 'Welkom in Amsterdam, Elder Calhoun! Walk onto each glowing marker to help a neighbor.';
+            listTasks();
+            drawBoard();
+            board.focus();
+        }
+
+        function listTasks() {
+            taskList.innerHTML = '';
+            taskData.forEach(task => {
+                const item = document.createElement('li');
+                item.textContent = `${task.symbol} ${task.title}`;
+                if (completed.has(task.id)) item.className = 'done';
+                taskList.appendChild(item);
+            });
+        }
+
+        function square(x, y, color) {
+            paint.fillStyle = color;
+            paint.fillRect(x * tile, y * tile, tile, tile);
+            paint.fillStyle = 'rgba(255,255,255,.16)';
+            paint.fillRect(x * tile + 4, y * tile + 4, 5, 5);
+        }
+
+        function house(x, y, color) {
+            const left = x * tile;
+            const top = y * tile;
+            paint.fillStyle = color;
+            paint.fillRect(left + 5, top + 11, 30, 25);
+            paint.fillStyle = '#8d4e54';
+            paint.fillRect(left + 3, top + 7, 34, 5);
+            paint.fillStyle = '#fff5db';
+            paint.fillRect(left + 10, top + 16, 6, 7);
+            paint.fillRect(left + 24, top + 16, 6, 7);
+            paint.fillStyle = '#202a4b';
+            paint.fillRect(left + 17, top + 26, 7, 10);
+        }
+
+        function person(x, y, tie, hair) {
+            const left = x * tile;
+            const top = y * tile;
+            paint.fillStyle = 'rgba(32,42,75,.22)';
+            paint.fillRect(left + 9, top + 35, 22, 3);
+            paint.fillStyle = hair;
+            paint.fillRect(left + 12, top + 5, 16, 9);
+            paint.fillStyle = '#f1bf91';
+            paint.fillRect(left + 13, top + 12, 14, 10);
+            paint.fillStyle = '#1d2745';
+            paint.fillRect(left + 9, top + 22, 22, 13);
+            paint.fillStyle = '#ffffff';
+            paint.fillRect(left + 17, top + 22, 6, 12);
+            paint.fillStyle = tie;
+            paint.fillRect(left + 19, top + 24, 2, 8);
+            paint.fillStyle = '#f7d66a';
+            paint.fillRect(left + 23, top + 25, 5, 4);
+            paint.fillStyle = '#202a4b';
+            paint.fillRect(left + 12, top + 34, 6, 4);
+            paint.fillRect(left + 23, top + 34, 6, 4);
+        }
+
+        function marker(task) {
+            const centerX = task.x * tile + 20;
+            const centerY = task.y * tile + 22;
+            paint.fillStyle = '#fff5db';
+            paint.beginPath();
+            paint.arc(centerX, centerY, 14, 0, Math.PI * 2);
+            paint.fill();
+            paint.fillStyle = '#d9786b';
+            paint.font = 'bold 18px monospace';
+            paint.textAlign = 'center';
+            paint.textBaseline = 'middle';
+            paint.fillText(task.symbol, centerX, centerY + 1);
+        }
+
+        function drawBoard() {
+            paint.clearRect(0, 0, board.width, board.height);
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    const water = x === 6 || (y === 5 && x > 6);
+                    square(x, y, water ? '#4d91c2' : ((x + y) % 2 ? '#a8d17d' : '#92bf6a'));
+                }
+            }
+
+            [[1, 1, '#d9786b'], [4, 8, '#e09470'], [8, 1, '#a8666e'], [10, 9, '#d68161'], [1, 6, '#bd7490']]
+                .forEach(item => house(...item));
+
+            paint.fillStyle = '#835b3c';
+            paint.fillRect(6 * tile + 17, 4 * tile, 6, 80);
+            paint.fillStyle = '#f4d26f';
+            paint.fillRect(6 * tile + 14, 4 * tile, 12, 80);
+
+            taskData.filter(task => !completed.has(task.id)).forEach(marker);
+            elderData.forEach((elder, index) => person(elder.x, elder.y, index === 1 ? '#805982' : '#557ca4', index === 0 ? '#70472e' : '#3c2b22'));
+            person(player.x, player.y, '#d9786b', '#7b4b2b');
+        }
+
+        function checkSquare() {
+            const task = taskData.find(item => item.x === player.x && item.y === player.y && !completed.has(item.id));
+            if (task) {
+                completed.add(task.id);
+                messageBox.textContent = `Mission complete: ${task.title}! ${task.text}`;
+                if (completed.size === taskData.length) {
+                    messageBox.textContent = 'Geweldig, Elder Calhoun! Every mission is complete. Amsterdam is brighter because you served with faith and kindness.';
+                }
+                listTasks();
+                return;
+            }
+
+            const elder = elderData.find(item => item.x === player.x && item.y === player.y);
+            if (elder) messageBox.textContent = `${elder.name}: “${elder.line}” Translation: “${elder.translation}”`;
+        }
+
+        function move(dx, dy) {
+            const x = player.x + dx;
+            const y = player.y + dy;
+            if (x < 0 || x >= size || y < 0 || y >= size) {
+                messageBox.textContent = 'The neighborhood ends there. Try a different street!';
+                return;
+            }
+            player.x = x;
+            player.y = y;
+            checkSquare();
+            drawBoard();
+        }
+
+        const directions = {
+            ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+            w: [0, -1], W: [0, -1], s: [0, 1], S: [0, 1], a: [-1, 0], A: [-1, 0], d: [1, 0], D: [1, 0]
+        };
+
+        window.addEventListener('keydown', event => {
+            if (!directions[event.key]) return;
+            event.preventDefault();
+            move(...directions[event.key]);
+        });
+
+        document.querySelectorAll('[data-direction]').forEach(button => {
+            button.addEventListener('click', () => {
+                const map = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+                move(...map[button.dataset.direction]);
+                board.focus();
+            });
+        });
+
+        document.getElementById('restart').addEventListener('click', beginGame);
+        beginGame();
+    </script>
+</body>
+</html>
